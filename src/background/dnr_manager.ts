@@ -1,72 +1,92 @@
 /**
  * AdShredder by Mojo - DeclarativeNetRequest Manager
- * Manages static rulesets and dynamic rules for domain whitelisting in MV3.
+ * Manages multi-ruleset static filtering and dynamic allowAllRequests rules for whitelisting.
  */
 
+export const STATIC_RULESET_IDS = [
+  'ruleset_ads',
+  'ruleset_regional',
+  'ruleset_popups',
+  'ruleset_trackers'
+] as const;
+
+const VALID_ASCII_DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+
 export class DNRManager {
-  private static DYNAMIC_RULE_BASE_ID = 100000;
+  private static readonly DYNAMIC_RULE_BASE_ID = 100000;
 
   /**
-   * Initializes declarative rules and ensures static ruleset is active if master is enabled.
+   * Initializes static rulesets, dynamic whitelist rules, and native action badge mode.
    */
-  public static async init(masterEnabled: boolean = true) {
-    try {
-      await chrome.declarativeNetRequest.updateEnabledRulesets({
-        enableRulesetIds: masterEnabled ? ['ruleset_1'] : [],
-        disableRulesetIds: masterEnabled ? [] : ['ruleset_1']
-      });
-    } catch (err) {
-      console.error('[AdShredder by Mojo] Failed to update ruleset status:', err);
-    }
+  public static async init(masterEnabled: boolean = true, whitelistedDomains: string[] = []) {
+    await this.setMasterEnabled(masterEnabled);
+    await this.syncWhitelist(whitelistedDomains);
   }
 
   /**
-   * Updates master enabled state.
+   * Enables or disables all static blocking rulesets cleanly.
    */
   public static async setMasterEnabled(enabled: boolean) {
     try {
       await chrome.declarativeNetRequest.updateEnabledRulesets({
-        enableRulesetIds: enabled ? ['ruleset_1'] : [],
-        disableRulesetIds: enabled ? [] : ['ruleset_1']
+        enableRulesetIds: enabled ? [...STATIC_RULESET_IDS] : [],
+        disableRulesetIds: enabled ? [] : [...STATIC_RULESET_IDS]
       });
     } catch (err) {
-      console.error('[AdShredder by Mojo] Failed to toggle master DNR status:', err);
+      console.error('[AdShredder] Failed to toggle static DNR rulesets:', err);
+    }
+
+    try {
+      await chrome.declarativeNetRequest.setExtensionActionOptions({
+        displayActionCountAsBadgeText: enabled
+      });
+    } catch {
+      // Optional on older Chromium builds
     }
   }
 
   /**
-   * Synchronizes dynamic allow rules with the user's domain whitelist.
+   * Synchronizes dynamic allowAllRequests rules with the user's domain whitelist.
+   * Uses requestDomains on main_frame + sub_frame so top-level navigations AND all
+   * descendant subresources on a whitelisted site bypass static blocking rules.
    */
   public static async syncWhitelist(whitelistedDomains: string[]) {
     try {
-      // Get existing dynamic rules
       const existingRules = await chrome.declarativeNetRequest.getDynamicRules();
       const removeRuleIds = existingRules.map((r) => r.id);
 
-      const addRules: chrome.declarativeNetRequest.Rule[] = whitelistedDomains.map(
-        (domain, index) => ({
-          id: this.DYNAMIC_RULE_BASE_ID + index,
-          priority: 9999, // High priority to override blocking rules
+      const cleanDomains = Array.from(
+        new Set(
+          whitelistedDomains
+            .map((d) => d.trim().toLowerCase())
+            .filter((d) => VALID_ASCII_DOMAIN.test(d))
+        )
+      );
+
+      const addRules: chrome.declarativeNetRequest.Rule[] = [];
+      if (cleanDomains.length > 0) {
+        addRules.push({
+          id: this.DYNAMIC_RULE_BASE_ID,
+          priority: 10000,
           action: {
             type: chrome.declarativeNetRequest.RuleActionType.ALLOW_ALL_REQUESTS
           },
           condition: {
-            initiatorDomains: [domain],
+            requestDomains: cleanDomains,
             resourceTypes: [
               chrome.declarativeNetRequest.ResourceType.MAIN_FRAME,
               chrome.declarativeNetRequest.ResourceType.SUB_FRAME
             ]
           }
-        })
-      );
+        });
+      }
 
       await chrome.declarativeNetRequest.updateDynamicRules({
         removeRuleIds,
         addRules
       });
-      console.log(`[AdShredder by Mojo] Whitelist synced with ${addRules.length} domains.`);
     } catch (err) {
-      console.error('[AdShredder by Mojo] Failed to sync whitelist rules:', err);
+      console.error('[AdShredder] Failed to sync whitelist rules:', err);
     }
   }
 }

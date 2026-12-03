@@ -1,6 +1,7 @@
 import { build } from 'vite';
 import fs from 'fs';
 import path from 'path';
+import { compileAllRulesets } from './src/rules/compile_rules.mjs';
 
 const distDir = path.resolve('dist');
 
@@ -13,7 +14,18 @@ async function runBuild() {
   }
   fs.mkdirSync(distDir, { recursive: true });
 
-  // 1. Build Popup HTML Application
+  // 1. Compile MV3 DNR static rulesets offline from curated domain lists
+  console.log('🛡️ Compiling DNR static rulesets...');
+  const rulesDest = path.join(distDir, 'rules');
+  const ruleStats = compileAllRulesets(rulesDest);
+  console.log(
+    `   -> ads: ${ruleStats.adsDomains} domains (${ruleStats.adsRules} rules) | ` +
+    `regional: ${ruleStats.regionalDomains} domains (${ruleStats.regionalRules} rules) | ` +
+    `popups: ${ruleStats.popupDomains} domains (${ruleStats.popupRules} rules) | ` +
+    `trackers/patterns: ${ruleStats.trackerDomains} domains (${ruleStats.trackerRules} rules)`
+  );
+
+  // 2. Build Popup HTML Application
   console.log('📦 Building Popup UI...');
   await build({
     root: path.resolve('src/popup'),
@@ -27,7 +39,7 @@ async function runBuild() {
     }
   });
 
-  // 2. Build Background Service Worker (ES module)
+  // 3. Build Background Service Worker (ES module)
   console.log('📦 Building Service Worker...');
   await build({
     build: {
@@ -42,7 +54,7 @@ async function runBuild() {
     }
   });
 
-  // 3. Build Cosmetic Engine (Isolated Content Script - Standalone IIFE)
+  // 4. Build Cosmetic Engine (Isolated Content Script - Standalone IIFE)
   console.log('📦 Building Cosmetic Engine & Element Picker...');
   await build({
     build: {
@@ -57,7 +69,7 @@ async function runBuild() {
     }
   });
 
-  // 4. Build Main World Defuser (Page Context Script - Standalone IIFE)
+  // 5. Build Main World Defuser (Page Context Script - Standalone IIFE)
   console.log('📦 Building Main World Popup Defuser...');
   await build({
     build: {
@@ -72,14 +84,10 @@ async function runBuild() {
     }
   });
 
-  // 5. Copy Manifest, Rules, CSS & Icons
+  // 6. Copy Manifest, Cosmetic CSS & Icons
   console.log('📋 Copying Manifest and static assets...');
   fs.copyFileSync(path.resolve('manifest.json'), path.join(distDir, 'manifest.json'));
   fs.copyFileSync(path.resolve('src/content/cosmetic.css'), path.join(distDir, 'content/cosmetic.css'));
-
-  const rulesDest = path.join(distDir, 'rules');
-  fs.mkdirSync(rulesDest, { recursive: true });
-  fs.copyFileSync(path.resolve('src/rules/rules.json'), path.join(rulesDest, 'rules.json'));
 
   const iconsDest = path.join(distDir, 'icons');
   fs.mkdirSync(iconsDest, { recursive: true });

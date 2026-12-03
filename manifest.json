@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "AdShredder by Mojo",
-  "version": "1.0.1",
+  "version": "1.3.0",
   "description": "Ultra-fast ad, popup and video ad shredder with an element picker, zero bloat and 100% privacy.",
   "permissions": [
     "declarativeNetRequest",
     "declarativeNetRequestFeedback",
+    "contextMenus",
     "storage",
     "activeTab",
     "tabs"
@@ -33,9 +34,24 @@
   "declarative_net_request": {
     "rule_resources": [
       {
-        "id": "ruleset_1",
+        "id": "ruleset_ads",
         "enabled": true,
-        "path": "rules/rules.json"
+        "path": "rules/ruleset_ads.json"
+      },
+      {
+        "id": "ruleset_regional",
+        "enabled": true,
+        "path": "rules/ruleset_regional.json"
+      },
+      {
+        "id": "ruleset_popups",
+        "enabled": true,
+        "path": "rules/ruleset_popups.json"
+      },
+      {
+        "id": "ruleset_trackers",
+        "enabled": true,
+        "path": "rules/ruleset_trackers.json"
       }
     ]
   },
@@ -44,6 +60,8 @@
       "matches": ["<all_urls>"],
       "js": ["content/main_world_defuser.js"],
       "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
       "world": "MAIN"
     },
     {
@@ -51,6 +69,8 @@
       "css": ["content/cosmetic.css"],
       "js": ["content/cosmetic_engine.js"],
       "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
       "world": "ISOLATED"
     }
   ]

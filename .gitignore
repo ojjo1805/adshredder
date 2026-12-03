@@ -5,6 +5,21 @@ node_modules/
 dist/
 *.zip
 
+# Local scratch & test artifacts
+cookies.txt
+detail.html
+index.html
+test_*.html
+resize_store_assets.ps1
+promo_*.jpg
+promo_*.png
+screenshot_*.png
+screenshot_*.jpg
+src/promo_*.jpg
+src/promo_*.png
+src/screenshot_*.png
+src/screenshot_*.jpg
+
 # System & IDE files
 .DS_Store
 Thumbs.db

@@ -1,9 +1,7 @@
 /**
  * AdShredder by Mojo - Universal Native Cosmetic Shield & Element Collapser
- * Injected declaratively by Chrome's native engine at document_start.
- * Eradicates Flash of Unstyled Content (FOUC) while respecting the master on/off switch.
- * Features safe, targeted Element Collapsing for ad wrappers, gray placeholder boxes,
- * international labels, floating anchor bars, and native recommendation grids without layout breakage.
+ * Loaded declaratively at document_start across all frames by Chrome's native Blink engine.
+ * Respects master toggle and per-site whitelist via :root:not([data-adshredder-off]).
  */
 
 :root:not([data-adshredder-off]) :is(
@@ -22,7 +20,6 @@
   .aax_outer,
   [class*="sponsored-post"],
   [class*="promoted-content"],
-  .ad-banner,
   .advertisement,
   .adsbygoogle,
   [data-ad-slot],
@@ -30,11 +27,15 @@
   [data-dfp-id],
   [data-google-query-id],
   [data-ad-client],
+  iframe[name^="google_ads_iframe"],
+  iframe[id^="ad_iframe"],
+  iframe[data-ad],
   iframe[src*="doubleclick.net"],
   iframe[src*="googlesyndication.com"],
   iframe[src*="adnxs.com"],
   iframe[src*="criteo.com"],
   iframe[src*="popads.net"],
+  iframe[src*="popcash.net"],
   iframe[src*="exoclick.com"],
   iframe[src*="adinplay.com"],
   iframe[src*="playwire.com"],
@@ -45,7 +46,66 @@
   iframe[src*="amazon-adsystem.com"],
 
   /* ==========================================================================
-     2. YouTube Ad Elements & Video Ad Modules
+     2. Adult Tube, Streaming & Aggressive Popunder Ad Containers / Iframes
+     ========================================================================== */
+  ins[data-zoneid],
+  ins[class^="eas"],
+  [data-exo-zone],
+  [data-ad-zone],
+  [id^="exo_"],
+  [class^="exo-native"],
+  .exo-ipp,
+  .exo-slider,
+  [id^="ts_ad_"],
+  [class^="ts-ad-"],
+  .ts-outstream,
+  [id^="tj_ad"],
+  [id^="juicyads"],
+  .juicyads,
+  #ads-in-video,
+  #adv_inplayer,
+  #ad300250,
+  #belowGameAdContainerPause,
+  .in-video-ad,
+  .pause-ad,
+  .video-pause-ad,
+  .under-player-ad,
+  .beside-video-ad,
+  .cam-promo-bar,
+  .live-cam-banner,
+  div[class^="SponsoredAds_"],
+  iframe[src*="magsrv.com"],
+  iframe[src*="realsrv.com"],
+  iframe[src*="pemsrv.com"],
+  iframe[src*="exosrv.com"],
+  iframe[src*="exdynsrv.com"],
+  iframe[src*="tsyndicate.com"],
+  iframe[src*="tssrv.com"],
+  iframe[src*="trafficjunky."],
+  iframe[src*="trafficstars."],
+  iframe[src*="jads.co"],
+  iframe[src*="juicyads."],
+  iframe[src*="adspyglass."],
+  iframe[src*="twinrdsrv."],
+  iframe[src*="bngpt."],
+  iframe[src*="xlirdr."],
+  iframe[src*="mnaspm."],
+  iframe[src*="mbsrv2."],
+  iframe[src*="rmhfrtnd."],
+  iframe[src*="ero-advertising."],
+  iframe[src*="traffichaus."],
+  iframe[src*="clickadu."],
+  iframe[src*="hilltopads."],
+  iframe[src*="adsterra."],
+  iframe[src*="propellerads."],
+  iframe[src*="awempire."],
+  iframe[src*="livejasmin."],
+  iframe[src*="chaturbate.com/in/"],
+  a[rel*="sponsored"][target="_blank"]:has(> img[width="300"][height="250"]),
+  a[rel*="sponsored"][target="_blank"]:has(> img[width="728"][height="90"]),
+
+  /* ==========================================================================
+     3. YouTube Ad Elements (Preserves .ytp-ad-module so native Skip button stays usable)
      ========================================================================== */
   ytd-ad-slot-renderer,
   ytd-in-feed-ad-layout-renderer,
@@ -56,25 +116,18 @@
   ytd-rich-item-renderer:has(ytd-ad-slot-renderer),
   .ytp-ad-overlay-container,
   .ytp-ad-image-overlay,
+  .ytp-ad-text-overlay,
   .ytp-ad-message-container,
   #player-ads,
   ytd-statement-banner-renderer,
-  .video-ads.ytp-ad-module,
   ytd-enforcement-message-view-model,
 
   /* ==========================================================================
-     3. Agar.io & Web Games Ad Placements
+     4. Agar.io & Web Games Ad Placements
      ========================================================================== */
   [id^="agar-io_"],
   [class*="agar-io_"],
-  [id*="agar-io_"],
-  #agar-io_970x90,
-  #agar-io_160x600,
-  #agar-io_160x600_2,
-  #agar-io_300x250,
   #openfl-overlay-top,
-  #preroll,
-  #debug-overlay,
   #ad-bottom,
   #advertisement,
   #ad-banner,
@@ -93,9 +146,8 @@
   [id^="seedtag_"],
 
   /* ==========================================================================
-     4. International Regional Ad Networks (Worldwide: CN, JP, KR, MENA, IR, IN, PK, SG, VN, TR, Eastern Europe)
+     5. International Regional Ad Networks (CN, JP, KR, MENA, IR, IN, SEA, TR, EE)
      ========================================================================== */
-  /* China (Baidu, Alibaba Alimama/Tanx, Tencent, Sogou) */
   [id^="BAIDU_SSP_"],
   [id^="cpro_"],
   [class*="baidu-ad"],
@@ -105,8 +157,6 @@
   [id^="tencent_ad_"],
   [class^="tencent-ad-"],
   [id^="sogou_"],
-
-  /* Japan & Korea (Yahoo Japan, MicroAd, Kakao AdFit, Naver, Dable) */
   .yads_banner,
   [id^="ad-yahoo"],
   [class*="microad"],
@@ -120,8 +170,6 @@
   .dable-widget,
   [id^="dable-"],
   [id^="dable_"],
-
-  /* Arabic / MENA (Speakol, Jubna, Hasoub, Mawdoo3) */
   [class^="speakol-"],
   [id^="speakol-"],
   [class^="jubna-"],
@@ -129,8 +177,6 @@
   [id^="hasoub_"],
   [class^="hasoub-"],
   [class^="mawdoo3-ad-"],
-
-  /* Persian / Iran (Yektanet, SabaVision, MediaAd, Kaprila, Tapsell) */
   [class^="yektanet-"],
   [id^="yektanet-"],
   [class^="sabavision-"],
@@ -141,8 +187,6 @@
   [class^="kaprila-"],
   [class^="tapsell-ad-"],
   [id^="tapsell-"],
-
-  /* India, Pakistan & Urdu (Times Colombia, InMobi, Media.net, SVG Media) */
   [id^="clmb_"],
   .clmb-ad-widget,
   [id^="colombia_"],
@@ -151,24 +195,17 @@
   [id^="inmobi-"],
   [id^="medianet_"],
   [class^="medianet-ad"],
-
-  /* Singapore & Southeast Asia (Innity, InSkin, AnyMind/AdAsia) */
   [id^="innity_"],
   [class^="innity-"],
   [class^="inskin-"],
   [id^="inskin-"],
   [class^="adasia-"],
   [id^="adasia-"],
-
-  /* Vietnam (Admicro, eClick, Ambient, VietAd) */
-  [id^="adm_"],
   [class^="admicro-"],
   [id^="eclick_"],
   [class^="eclick-"],
   [id^="ambient_ad_"],
   [class^="vietad-"],
-
-  /* Turkey (Reklamport, GelirOrtakları, Hürriyet Ad) */
   [id^="reklamport_"],
   [class^="reklamport-"],
   [id^="hurriyet_ad_"],
@@ -176,8 +213,6 @@
   .reklam-kutusu,
   .reklam-banner,
   [class^="reklam-alani"],
-
-  /* Eastern Europe: Poland, Czech, Hungary, Romania, Russia (Yandex, Onet, WP, Seznam/Sklik, Indamail) */
   [id^="yandex_ad_"],
   [id^="yandex_rtb_"],
   [class*="yandex-adaptive"],
@@ -199,7 +234,7 @@
   [id^="reclama-"],
 
   /* ==========================================================================
-     5. Native Ad / Recommendation Widgets (Taboola, Outbrain, etc.)
+     6. Native Ad / Recommendation Widgets (Taboola, Outbrain, MGID, Revcontent)
      ========================================================================== */
   [id^="taboola-"],
   [class*="taboola"],
@@ -211,7 +246,6 @@
   .ob-widget,
   [id^="rc-widget-"],
   [class*="revcontent"],
-  .rc-container,
   [id^="MarketGid"],
   [class*="mgid-"],
   [id^="ntv-"],
@@ -223,9 +257,8 @@
   [id^="zergnet-widget"],
 
   /* ==========================================================================
-     6. Universal Element Collapsing: Placeholder Frames, Boxes & Wrappers
+     7. Universal Element Collapsing: Wrappers, Sticky Bars & Outstream Video Ads
      ========================================================================== */
-  /* Specific ad wrappers & placeholders (strict class tokens to prevent substring collisions like thread-container) */
   .ad-wrapper,
   .ad_wrapper,
   .ad-holder,
@@ -262,8 +295,6 @@
   [class^="ad-slot-"],
   [class^="ad-banner-"],
   [class^="ad-box-"],
-
-  /* TV Guide / Fandom / Media Publisher Ad Components */
   fandom-ad,
   .fandom-ad-wrapper,
   .fandom-ad-placeholder,
@@ -276,8 +307,6 @@
   .c-adDisplay_wrapper,
   .c-adDisplay_label,
   [data-component="adDisplay"],
-
-  /* Sticky, Floating & Anchor Ad Containers */
   .sticky-ad,
   .sticky_ad,
   [id^="sticky-ad"],
@@ -290,8 +319,6 @@
   .bottom-ad,
   .top-ad-bar,
   .corner-ad,
-
-  /* Floating Outstream Video Ad Containers */
   .outstream-ad,
   .outstream_ad,
   [id^="outstream-ad"],
@@ -300,9 +327,9 @@
   .ad-player-container,
 
   /* ==========================================================================
-     7. Multi-Lingual Element Collapsing: German, French, Spanish, Russian
+     8. Multi-Lingual Ad Containers & Labels (DE/DACH, Ströer, FR, ES/PT, RU)
      ========================================================================== */
-  /* German (Werbung, Werbebanner, Gesponsert - strictly qualified to prevent breaking listings/jobs/justice portals) */
+  .werbung,
   .werbebanner,
   .werbecontainer,
   .werbeflaeche,
@@ -316,16 +343,103 @@
   .ad-anzeige,
   .anzeigen-wrapper,
   .anzeigen-container,
+  .ad-placement-note,
+  [data-ad-placement-note],
   [class^="werbe-"],
-  [class^="werbung-"],
+  [class*="werbung-"],
+  [id^="werbung_"],
   [id^="werbebanner"],
   [id^="werbecontainer"],
   [id^="ad-anzeige"],
   [id^="werbeanzeige"],
+  #werbung_superbanner,
+  #werbung_superbanner_wrapper,
+  #werbung_billboard_btf,
+  #werbung_recommender_sidebar_wrapper,
+  #skyscraper,
+  #skyscraper2,
+  #superbanner,
+  [id^="sdgAdServerContainer"],
+  [id^="sdgSlot"],
+  [id^="sdgDirectRenderingNode"],
+  .sdgSlotHull,
+  .sdgStrictSlot,
+  .sdgSticky,
+  .sdgStickyFooter,
+  .sdgSpinner,
+  .sdgAnzeigenkennung,
+  .sdgScrollInContainer,
+  .sdgAdServerAnchor,
+  .sdgFixed,
+  .sdgSecondarySkyscraper,
+  [class*="sdgSlotName-"],
+  [class*="sdgAnz-"],
+  [id^="stroeer-container-"],
+  [id^="traffective-ad-"],
+  [class^="traffective_"],
+  .traffectiveBox,
+  .yieldlove,
+  .guj-ad-slot,
+  .gujad-wrapper,
+  [id^="iqadtile"],
+  [class*="iqadtile"],
+  .iqdcontainer,
+  [id^="bf-ad-"],
+  [id^="adalliance"],
+  [class^="adalliance-"],
+  .bcn-ad,
+  [id^="sky-tisoomi"],
+  [id^="oddsserve-"],
+  [id^="goldbach-ad"],
+  [class^="goldbach-ad"],
+  [id^="admeira-"],
+  ins.eccc554d,
+  .oddsServeCreative,
   .gesponsert-post,
   [class^="gesponsert-"],
 
-  /* French (Publicité, Sponsorisé - strictly qualified for ad units) */
+  /* France, Italy, Spain/LATAM, Poland, Czech, Russia/CIS, Japan, Korea & MENA/Iran Regional Sales Houses */
+  [id^="webedia-ad"],
+  [class^="webedia-ad"],
+  .teads-inread,
+  [id^="manzoni-ad"],
+  [class^="mediamond-ad"],
+  [id^="evolution-ad"],
+  [id^="sunmedia-"],
+  [class^="eplanning-"],
+  [id^="eplAd"],
+  [id^="adocean"],
+  [class^="adocean"],
+  [id^="optad360"],
+  [class^="wtg-ad"],
+  [id^="sklik-"],
+  [id^="cpex-ad"],
+  [id^="r2b2-"],
+  [id^="bbelements"],
+  [id^="adfox_"],
+  [class^="adfox-"],
+  [id^="adriver_"],
+  [id^="smi2adblock"],
+  [id^="gnezdo_"],
+  [id^="yads_"],
+  [class^="yads_"],
+  [id^="fluct_"],
+  [id^="imobile_ad"],
+  [id^="nend_adspace"],
+  .nend_wrapper,
+  [id^="logly_lift"],
+  [id^="popin_recommend"],
+  [id^="mobon_"],
+  [class^="mobon-"],
+  [id^="coupang_ad"],
+  [id^="kakao_adfit"],
+  ins.kakao_ad_area,
+  [id^="najva-"],
+  [class^="najva-"],
+  [id^="anetwork_"],
+  [id^="clickyab_"],
+  [class^="sanjagh-"],
+  [id^="dms-ad-"],
   .publicite-banner,
   .publicite-box,
   .banniere-publicitaire,
@@ -337,8 +451,6 @@
   .banniere-pub,
   [class^="publicite-banner"],
   [class^="publicite-box"],
-
-  /* Spanish / Portuguese (Publicidad, Patrocinado, Anuncio - protects announcements and notices) */
   .publicidad-banner,
   .publicidad-box,
   .bloque-publicidad,
@@ -350,8 +462,6 @@
   [class^="publicidad-banner"],
   [class^="publicidad-box"],
   [class^="anuncio-banner"],
-
-  /* Russian / Cyrillic (Реклама) */
   .reklama-banner,
   .reklama-box,
   .reklamny-blok,
@@ -361,9 +471,7 @@
   [class^="reklama-banner"],
   [class^="reklama-box"],
 
-  /* ==========================================================================
-     8. Ad Labels, Disclaimers & Captions ("ADVERTISEMENT", etc.)
-     ========================================================================== */
+  /* Ad Labels & ARIA */
   .ad-label,
   .ad_label,
   .ad-disclaimer,
@@ -374,11 +482,8 @@
   .sponsored-label,
   .promoted-label,
   .werbung-label,
-  .werbehinweis,
   [class^="ad-label-"],
   [class^="advertisement-label"],
-
-  /* Accessibility ARIA Labels for Ads */
   [aria-label="advertisement" i],
   [aria-label="advert" i],
   [aria-label="werbung" i],
@@ -403,7 +508,6 @@
   [data-ad-click-action],
   [data-ad-event]
 ) {
-  /* Complete Layout Collapse */
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;

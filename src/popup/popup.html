@@ -27,11 +27,20 @@
     <nav class="nav-tabs">
       <button class="tab-btn active" data-tab="tab-shield">🛡️ Shield</button>
       <button class="tab-btn" data-tab="tab-rules">📋 Rules</button>
+      <button class="tab-btn" data-tab="tab-queue">🚩 Queue <span class="tab-badge" id="queue-badge" style="display:none;">0</span></button>
       <button class="tab-btn highlight" data-tab="tab-support">☕ Support</button>
     </nav>
 
     <!-- TAB 1: SHIELD / DASHBOARD -->
     <section id="tab-shield" class="tab-content active">
+      <!-- Subtle one-time release highlight (dismissible, never opens unsolicited tabs) -->
+      <div class="whats-new-banner" id="whats-new-banner" style="display: none;">
+        <span class="whats-new-text" id="whats-new-text">
+          <strong>New in v1.3.0:</strong> Right-click any ad to Shred or collect into Report Queue + 11.6k global &amp; regional filters.
+        </span>
+        <button class="whats-new-close" id="btn-dismiss-whats-new" type="button" title="Dismiss">✕</button>
+      </div>
+
       <!-- Current Site Card -->
       <div class="card domain-card">
         <div class="domain-info">
@@ -68,7 +77,7 @@
         </div>
       </div>
 
-      <!-- Quick Report Button -->
+      <!-- Quick Hint + Report Button -->
       <div class="report-row">
         <button class="btn-report" id="btn-open-report">
           <span class="report-icon">🚩</span>
@@ -86,13 +95,14 @@
         </div>
         <p class="report-modal-desc">
           Is an ad slipping through or is a website broken on <strong id="report-target-domain">this site</strong>?
+          Tip: Right-click any ad element and choose <em>Add element to Report Queue</em> to batch-send technical selectors!
         </p>
         <div class="report-options">
           <button class="report-option-btn github-report" id="btn-report-github">
             <span class="opt-icon">🐙</span>
             <div class="opt-text">
               <strong>Open GitHub Issue</strong>
-              <small>Auto-fills domain and template for Mojo & AI</small>
+              <small>Auto-fills domain and template on GitHub</small>
             </div>
           </button>
           <button class="report-option-btn kofi-report" id="btn-report-kofi">
@@ -120,7 +130,38 @@
       </div>
     </section>
 
-    <!-- TAB 3: SUPPORT & DONATIONS FOR MOJO -->
+    <!-- TAB 3: REPORT QUEUE (SAMMELBECKEN) -->
+    <section id="tab-queue" class="tab-content">
+      <div class="queue-header-row">
+        <div class="section-title" style="margin-bottom: 0;">Collected Problem Elements</div>
+        <span class="privacy-pill" title="Stored locally only. Nothing is sent until you click Send.">100% Local</span>
+      </div>
+      <p class="queue-hint">
+        Right-click any slipped ad or broken overlay on any site &rarr; <strong>AdShredder &rarr; Add element to Report Queue</strong>. Send everything together whenever you want.
+      </p>
+
+      <div class="queue-list" id="report-queue-container">
+        <div class="empty-state">Queue is empty. Right-click an annoying element on any website to collect it here.</div>
+      </div>
+
+      <div class="queue-actions">
+        <button class="queue-btn queue-btn-primary" id="btn-queue-send-github" disabled>
+          <span>🐙</span>
+          <span>Send All as 1 GitHub Issue</span>
+        </button>
+        <div class="queue-actions-row">
+          <button class="queue-btn queue-btn-secondary" id="btn-queue-copy" disabled>
+            📋 Copy Full Report
+          </button>
+          <button class="queue-btn queue-btn-secondary" id="btn-queue-kofi" disabled>
+            ☕ Send via Ko-fi
+          </button>
+        </div>
+        <button class="btn-clear-rules" id="btn-queue-clear" disabled>Clear Queue</button>
+      </div>
+    </section>
+
+    <!-- TAB 4: SUPPORT & DONATIONS FOR MOJO -->
     <section id="tab-support" class="tab-content">
       <div class="support-hero">
         <h3>Support Mojo ☕</h3>
@@ -142,7 +183,7 @@
       <!-- Crypto Wallet Cards -->
       <div class="crypto-section">
         <span class="crypto-header">Crypto Tip Jar</span>
-        
+
         <!-- Bitcoin -->
         <div class="crypto-card">
           <div class="crypto-meta">
@@ -195,7 +236,7 @@
 
     <!-- Footer -->
     <footer class="footer">
-      <span>AdShredder v1.0.0</span>
+      <span id="app-version">AdShredder</span>
       <span class="status-indicator" id="footer-status">⚡ Active Protection</span>
     </footer>
   </div>

@@ -1,530 +1,494 @@
 /**
- * AdShredder - Cosmetic Engine
- * Injects CSS rules to collapse ad wrappers and manages custom element picker rules.
+ * AdShredder - Cosmetic Engine (world: "ISOLATED", all_frames: true)
+ * Manages declarative cosmetic.css toggle state, injects high-specificity user rules
+ * with reversible inline-!important enforcement, tracks right-clicked targets (incl. iframes
+ * & Shadow DOM) for instant Shred / Report Queue collection, and relays popup telemetry.
  */
 
-import { ElementPicker } from './element_picker';
+import { ElementPicker, generateOptimalSelector } from './element_picker';
 
-export const BUILTIN_COSMETIC_RULES: string[] = [
-  // 1. YouTube Ads
-  'ytd-ad-slot-renderer',
-  'ytd-in-feed-ad-layout-renderer',
-  'ytd-banner-promo-renderer',
-  '#masthead-ad',
-  'ytd-promoted-sparkles-web-renderer',
-  'ytd-player-legacy-desktop-watch-ads-renderer',
-  'ytd-rich-item-renderer:has(ytd-ad-slot-renderer)',
-  '.ytp-ad-overlay-container',
-  '.ytp-ad-image-overlay',
-  '.ytp-ad-message-container',
-  '#player-ads',
-  'ytd-statement-banner-renderer',
-  '.video-ads.ytp-ad-module',
-  'ytd-enforcement-message-view-model',
-
-  // 2. Agar.io & Web Games Ads
-  '[id^="agar-io_"]',
-  '[class*="agar-io_"]',
-  '[id*="agar-io_"]',
-  '#openfl-overlay-top',
-  '#preroll',
-  '#debug-overlay',
-  '#ad-bottom',
-  '#advertisement',
-  '#ad-banner',
-  '#mainui-ads',
-  '.agar-ads',
-  '[id*="ad-skyscraper"]',
-  '[id*="banner-skyscraper"]',
-  '[class*="ad-skyscraper"]',
-  '[class*="desktop_skyscraper"]',
-  '.js-ad-desktop-skyscraper',
-  '[id^="aip_"]',
-  '[class^="aip_"]',
-  '[id^="playwire_"]',
-  '[id^="freestar_"]',
-  '[id^="nitropay_"]',
-  '[id^="seedtag_"]',
-
-  // 3. Generic Ad Slots & Networks
-  'ins.adsbygoogle',
-  '[id^="google_ads_"]',
-  '[id^="div-gpt-ad-"]',
-  '[id^="ad-slot-"]',
-  '[id^="ad_slot_"]',
-  '[id^="banner-ad-"]',
-  '[id*="amazon-ad"]',
-  '[id^="amzn-native-"]',
-  '[id^="amzn_assoc_"]',
-  '.aax_outer',
-  '[class*="sponsored-post"]',
-  '[class*="promoted-content"]',
-  '.ad-banner',
-  '.advertisement',
-  '.adsbygoogle',
-  '[data-ad-slot]',
-  '[data-ad-unit]',
-  '[data-dfp-id]',
-  '[data-google-query-id]',
-  '[data-ad-client]',
-  'iframe[src*="doubleclick.net"]',
-  'iframe[src*="googlesyndication.com"]',
-  'iframe[src*="adnxs.com"]',
-  'iframe[src*="criteo.com"]',
-  'iframe[src*="popads.net"]',
-  'iframe[src*="exoclick.com"]',
-  'iframe[src*="amazon-adsystem.com"]',
-
-  // 4. International Regional Ad Networks (Worldwide: CN, JP, KR, MENA, IR, IN, PK, SG, VN, TR, Eastern Europe)
-  // China (Baidu, Alibaba Alimama/Tanx, Tencent, Sogou)
-  '[id^="BAIDU_SSP_"]',
-  '[id^="cpro_"]',
-  '[class*="baidu-ad"]',
-  '[id^="tanx-"]',
-  '[id^="alimama_"]',
-  '[class^="alimama-"]',
-  '[id^="tencent_ad_"]',
-  '[class^="tencent-ad-"]',
-  '[id^="sogou_"]',
-
-  // Japan & Korea (Yahoo Japan, MicroAd, Kakao AdFit, Naver, Dable)
-  '.yads_banner',
-  '[id^="ad-yahoo"]',
-  '[class*="microad"]',
-  '.sp-ad-banner',
-  '.sp_ad_banner',
-  '[id^="geniee-"]',
-  '[id^="geniee_"]',
-  '[id^="adfit_"]',
-  '[class*="adfit"]',
-  '[id^="naver_ad"]',
-  '.dable-widget',
-  '[id^="dable-"]',
-  '[id^="dable_"]',
-
-  // Arabic / MENA (Speakol, Jubna, Hasoub, Mawdoo3)
-  '[class^="speakol-"]',
-  '[id^="speakol-"]',
-  '[class^="jubna-"]',
-  '[id^="jubna-"]',
-  '[id^="hasoub_"]',
-  '[class^="hasoub-"]',
-  '[class^="mawdoo3-ad-"]',
-
-  // Persian / Iran (Yektanet, SabaVision, MediaAd, Kaprila, Tapsell)
-  '[class^="yektanet-"]',
-  '[id^="yektanet-"]',
-  '[class^="sabavision-"]',
-  '[id^="sabavision-"]',
-  '[class^="mediaad-"]',
-  '[id^="mediaad-"]',
-  '[id^="kaprila-"]',
-  '[class^="kaprila-"]',
-  '[class^="tapsell-ad-"]',
-  '[id^="tapsell-"]',
-
-  // India, Pakistan & Urdu (Times Colombia, InMobi, Media.net, SVG Media)
-  '[id^="clmb_"]',
-  '.clmb-ad-widget',
-  '[id^="colombia_"]',
-  '[id^="svg_ad_"]',
-  '[class^="inmobi-ad-"]',
-  '[id^="inmobi-"]',
-  '[id^="medianet_"]',
-  '[class^="medianet-ad"]',
-
-  // Singapore & Southeast Asia (Innity, InSkin, AnyMind/AdAsia)
-  '[id^="innity_"]',
-  '[class^="innity-"]',
-  '[class^="inskin-"]',
-  '[id^="inskin-"]',
-  '[class^="adasia-"]',
-  '[id^="adasia-"]',
-
-  // Vietnam (Admicro, eClick, Ambient, VietAd)
-  '[id^="adm_"]',
-  '[class^="admicro-"]',
-  '[id^="eclick_"]',
-  '[class^="eclick-"]',
-  '[id^="ambient_ad_"]',
-  '[class^="vietad-"]',
-
-  // Turkey (Reklamport, GelirOrtakları, Hürriyet Ad)
-  '[id^="reklamport_"]',
-  '[class^="reklamport-"]',
-  '[id^="hurriyet_ad_"]',
-  '.reklam-alani',
-  '.reklam-kutusu',
-  '.reklam-banner',
-  '[class^="reklam-alani"]',
-
-  // Eastern Europe: Poland, Czech, Hungary, Romania, Russia (Yandex, Onet, WP, Seznam/Sklik, Indamail)
-  '[id^="yandex_ad_"]',
-  '[id^="yandex_rtb_"]',
-  '[class*="yandex-adaptive"]',
-  '[id^="onet-ad-"]',
-  '[class^="onet-ad-"]',
-  '.reklama-onet',
-  '[id^="wp-ad-"]',
-  '[class^="wp-ad-"]',
-  '.reklama-wp',
-  '.reklamowy-boks',
-  '[id^="sklik_"]',
-  '[class^="sklik-"]',
-  '[id^="seznam_ad_"]',
-  '[id^="inda_ad_"]',
-  '.reklam-doboz',
-  '.reklam-sav',
-  '.reclama-banner',
-  '.reclama-box',
-  '[id^="reclama-"]',
-
-  // 5. Native Recommendation Widgets
-  '[id^="taboola-"]',
-  '[class*="taboola"]',
-  '.tbl-feed-container',
-  '.trc_related_container',
-  '[id^="outbrain_"]',
-  '[class*="OUTBRAIN"]',
-  '[class*="outbrain"]',
-  '.ob-widget',
-  '[id^="rc-widget-"]',
-  '[class*="revcontent"]',
-  '.rc-container',
-  '[id^="MarketGid"]',
-  '[class*="mgid-"]',
-  '[id^="ntv-"]',
-  '[class*="nativo-"]',
-  '[id^="contentad"]',
-  '[class*="contentad"]',
-  '[id^="plista_"]',
-  '[class*="plista_"]',
-  '[id^="zergnet-widget"]',
-
-  // 6. Element Collapsing (Targeted Wrappers & Frames - strict class tokens to prevent substring collisions like thread-container)
-  '.ad-wrapper',
-  '.ad_wrapper',
-  '.ad-holder',
-  '.ad_holder',
-  '.ad-placeholder',
-  '.ad_placeholder',
-  '.ad-container',
-  '.ad_container',
-  '.ad-slot',
-  '.ad_slot',
-  '.ad-box',
-  '.ad_box',
-  '.ad-module',
-  '.ad-placement',
-  '.ad-region',
-  '.ad-rail',
-  '.ad-unit',
-  '.ad_unit',
-  '.ad-banner',
-  '.ad_banner',
-  '.ad-frame',
-  '.ad_frame',
-  '.ad-spot',
-  '.ad_spot',
-  '.advertisement-wrapper',
-  '.advertisement_wrapper',
-  '.advertisement-placeholder',
-  '.advertisement-container',
-  '.advertisement-holder',
-  '.advertisement-box',
-  '.advertisement-slot',
-  '[class^="ad-wrapper-"]',
-  '[class^="ad-container-"]',
-  '[class^="ad-slot-"]',
-  '[class^="ad-banner-"]',
-  '[class^="ad-box-"]',
-
-  // Publisher / Fandom / CBS / TVGuide specific
-  'fandom-ad',
-  '.fandom-ad-wrapper',
-  '.fandom-ad-placeholder',
-  '.fandom-ad-label',
-  '.fandom-ad-sticky-container',
-  '.fandom-ad-rail-wrapper',
-  '[data-ad-slot-id]',
-  '.top-ads-container',
-  '.c-adDisplay',
-  '.c-adDisplay_wrapper',
-  '.c-adDisplay_label',
-  '[data-component="adDisplay"]',
-
-  // Sticky & Floating
-  '.sticky-ad',
-  '.sticky_ad',
-  '[id^="sticky-ad"]',
-  '[id^="sticky_ad"]',
-  '.floating-ad',
-  '.floating_ad',
-  '[id^="floating-ad"]',
-  '.adhesive-ad',
-  '.anchor-ad',
-  '.bottom-ad',
-  '.top-ad-bar',
-  '.corner-ad',
-
-  // Video Outstream
-  '.outstream-ad',
-  '.outstream_ad',
-  '[id^="outstream-ad"]',
-  '.primis-player-container',
-  '.vpaid-ad',
-  '.ad-player-container',
-
-  // 7. Multi-Lingual Element Collapsing: German, French, Spanish, Russian
-  // German (Werbung, Werbebanner, Gesponsert - strictly qualified to prevent breaking listings/jobs/justice portals)
-  '.werbebanner',
-  '.werbecontainer',
-  '.werbeflaeche',
-  '.werbeplatz',
-  '.werbehinweis',
-  '.werbeblock',
-  '.werbe-box',
-  '.werbung-box',
-  '.ad-werbung',
-  '.werbeanzeige',
-  '.ad-anzeige',
-  '.anzeigen-wrapper',
-  '.anzeigen-container',
-  '[class^="werbe-"]',
-  '[class^="werbung-"]',
-  '[id^="werbebanner"]',
-  '[id^="werbecontainer"]',
-  '[id^="ad-anzeige"]',
-  '[id^="werbeanzeige"]',
-  '.gesponsert-post',
-  '[class^="gesponsert-"]',
-
-  // French (Publicité, Sponsorisé - strictly qualified for ad units)
-  '.publicite-banner',
-  '.publicite-box',
-  '.banniere-publicitaire',
-  '.encart-publicitaire',
-  '.espace-publicitaire',
-  '.publicite-native',
-  '.encart-pub',
-  '.zone-pub',
-  '.banniere-pub',
-  '[class^="publicite-banner"]',
-  '[class^="publicite-box"]',
-
-  // Spanish / Portuguese (Publicidad, Patrocinado, Anuncio - protects announcements and notices)
-  '.publicidad-banner',
-  '.publicidad-box',
-  '.bloque-publicidad',
-  '.contenedor-publicidad',
-  '.espacio-publicitario',
-  '.anuncio-box',
-  '.anuncio-banner',
-  '.anuncio-patrocinado',
-  '[class^="publicidad-banner"]',
-  '[class^="publicidad-box"]',
-  '[class^="anuncio-banner"]',
-
-  // Russian / Cyrillic (Реклама)
-  '.reklama-banner',
-  '.reklama-box',
-  '.reklamny-blok',
-  '.reklamny-banner',
-  '[id^="reklama-banner"]',
-  '[id^="reklama-box"]',
-  '[class^="reklama-banner"]',
-  '[class^="reklama-box"]',
-
-  // 8. Ad Labels & Captions
-  '.ad-label',
-  '.ad_label',
-  '.ad-disclaimer',
-  '.advertisement-label',
-  '.advertisement-header',
-  '.advertisement-title',
-  '.advertisement-caption',
-  '.sponsored-label',
-  '.promoted-label',
-  '.werbung-label',
-  '.werbehinweis',
-  '[class^="ad-label-"]',
-  '[class^="advertisement-label"]',
-
-  // Accessibility ARIA Labels for Ads
-  '[aria-label="advertisement" i]',
-  '[aria-label="advert" i]',
-  '[aria-label="werbung" i]',
-  '[aria-label="gesponsert" i]',
-  '[aria-label="sponsored" i]',
-  '[aria-label="publicité" i]',
-  '[aria-label="publicidad" i]',
-  '[aria-label="реклама" i]',
-  // Reddit promoted posts and comment thread ads (Fix for Issue #1)
-  'shreddit-ad-post',
-  'shreddit-comments-page-ad',
-  '.shreddit-comments-page-ad',
-  'template-loader[name="comments-page-ad"]',
-  'shreddit-post[adv]',
-  '.ad-format-container',
-  '.ad-format-content',
-  '.promotedlink',
-  '[data-testid="ad-post"]',
-  '[data-ad-click]',
-  '[data-ad-click-location]',
-  '[data-ad-click-action]',
-  '[data-ad-event]'
-];
+export interface CollectedReportItem {
+  id: string;
+  domain: string;
+  pagePath: string;
+  selector: string;
+  tag: string;
+  elementId: string;
+  classes: string;
+  parentChain: string[];
+  iframeSrcHost: string;
+  size: string;
+  inShadowDom: boolean;
+  collectedAt: string;
+}
 
 (function () {
-  const hostname = window.location.hostname;
+  const isTopFrame = window === window.top;
+  const hostname = (window.location.hostname || '').toLowerCase();
+
+  let parentHostname = '';
+  if (!isTopFrame && document.referrer) {
+    try {
+      parentHostname = new URL(document.referrer).hostname.toLowerCase();
+    } catch {}
+  }
+
+  const storageKey = `custom_rules_${hostname}`;
+  const whitelistKey = `whitelist_${hostname}`;
+  const parentWhitelistKey = parentHostname && parentHostname !== hostname ? `whitelist_${parentHostname}` : '';
+
   let customSelectors: string[] = [];
   let pickerInstance: ElementPicker | null = null;
   let styleTag: HTMLStyleElement | null = null;
+  let headObserver: MutationObserver | null = null;
+  let customEnforceTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // Dedicated style tag for CSS rules
-  function ensureStyleTag(): HTMLStyleElement {
+  // Store original inline display styles for elements forced hidden by custom rules (so Undo works 100%)
+  const savedInlineStyles = new WeakMap<HTMLElement, { display: string; priority: string }>();
+
+  // Track last right-clicked element & coordinates for instant context-menu Shred / Collect
+  let lastRightClickedElement: HTMLElement | null = null;
+  let lastRightClickInShadow = false;
+  let lastRightClickPoint: { x: number; y: number } | null = null;
+
+  if (isTopFrame) {
+    window.addEventListener(
+      'contextmenu',
+      (e: MouseEvent) => {
+        lastRightClickPoint = { x: e.clientX, y: e.clientY };
+        const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+        const rawTarget = e.target as HTMLElement | null;
+        const innerTarget = path.length > 0 && path[0] instanceof HTMLElement ? (path[0] as HTMLElement) : rawTarget;
+
+        // Check if right-clicked inside an open Shadow DOM; use light-DOM host so CSS selectors work reliably
+        lastRightClickInShadow = Boolean(innerTarget && rawTarget && innerTarget !== rawTarget);
+        lastRightClickedElement = rawTarget instanceof HTMLElement ? rawTarget : null;
+      },
+      { capture: true, passive: true }
+    );
+  }
+
+  function showPageToast(message: string) {
+    if (!isTopFrame || !document.documentElement) return;
+    const existing = document.getElementById('adshredder-toast-root');
+    if (existing) existing.remove();
+
+    const host = document.createElement('div');
+    host.id = 'adshredder-toast-root';
+    host.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:2147483647;pointer-events:none;';
+    const shadow = host.attachShadow({ mode: 'closed' });
+
+    const style = document.createElement('style');
+    style.textContent = `
+      .toast {
+        background: #0f172a;
+        color: #f8fafc;
+        border: 1px solid #06b6d4;
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 12px;
+        font-weight: 600;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        opacity: 0;
+        transform: translateY(8px);
+        transition: opacity 0.18s ease, transform 0.18s ease;
+        max-width: 340px;
+      }
+      .toast.visible { opacity: 1; transform: translateY(0); }
+    `;
+    const box = document.createElement('div');
+    box.className = 'toast';
+    box.textContent = message;
+
+    shadow.appendChild(style);
+    shadow.appendChild(box);
+    document.documentElement.appendChild(host);
+
+    requestAnimationFrame(() => box.classList.add('visible'));
+    setTimeout(() => {
+      box.classList.remove('visible');
+      setTimeout(() => host.remove(), 220);
+    }, 3200);
+  }
+
+  function ensureCustomStyleTag(): HTMLStyleElement {
     if (!styleTag || !document.contains(styleTag)) {
-      styleTag = document.getElementById('adshredder-cosmetic-styles') as HTMLStyleElement;
+      styleTag = document.getElementById('adshredder-custom-styles') as HTMLStyleElement;
       if (!styleTag) {
         styleTag = document.createElement('style');
-        styleTag.id = 'adshredder-cosmetic-styles';
-        (document.head || document.documentElement).appendChild(styleTag);
+        styleTag.id = 'adshredder-custom-styles';
+        (document.head || document.documentElement)?.appendChild(styleTag);
       }
     }
     return styleTag;
   }
 
-  function applyCosmeticRules() {
-    const allSelectors = [...BUILTIN_COSMETIC_RULES, ...customSelectors];
-    if (allSelectors.length === 0) {
-      if (styleTag) styleTag.textContent = '';
+  function ensureHeadObserver() {
+    if (headObserver || customSelectors.length === 0) return;
+    const target = document.head || document.documentElement;
+    if (!target) return;
+    headObserver = new MutationObserver(() => {
+      if (
+        customSelectors.length > 0 &&
+        !document.documentElement?.hasAttribute('data-adshredder-off') &&
+        !document.getElementById('adshredder-custom-styles')
+      ) {
+        applyCustomRules();
+      }
+    });
+    headObserver.observe(target, { childList: true });
+  }
+
+  function restoreCustomHiddenElements() {
+    document.querySelectorAll<HTMLElement>('[data-adshredder-custom-hidden]').forEach((el) => {
+      const saved = savedInlineStyles.get(el);
+      if (saved && saved.display) {
+        el.style.setProperty('display', saved.display, saved.priority);
+      } else {
+        el.style.removeProperty('display');
+      }
+      el.removeAttribute('data-adshredder-custom-hidden');
+    });
+  }
+
+  /**
+   * Forces hiding even when a page script applies inline `style="display: block !important;"`
+   * on an element the user explicitly shredded. Reversible via savedInlineStyles.
+   */
+  function enforceInlineOverrideForCustomRules() {
+    if (customSelectors.length === 0 || document.documentElement?.hasAttribute('data-adshredder-off')) {
       return;
     }
-    const tag = ensureStyleTag();
-    const cssRule = `:root:not([data-adshredder-off]) :is(\n${allSelectors.join(',\n')}\n) {\n  display: none !important;\n  visibility: hidden !important;\n  opacity: 0 !important;\n  pointer-events: none !important;\n  height: 0 !important;\n  min-height: 0 !important;\n  max-height: 0 !important;\n  width: 0 !important;\n  min-width: 0 !important;\n  margin: 0 !important;\n  padding: 0 !important;\n  border: 0 !important;\n  line-height: 0 !important;\n  overflow: hidden !important;\n}\n`;
-    tag.textContent = cssRule;
+    for (const sel of customSelectors) {
+      try {
+        const matches = document.querySelectorAll<HTMLElement>(sel);
+        matches.forEach((el) => {
+          const computed = window.getComputedStyle(el);
+          if (computed.display !== 'none') {
+            if (!el.hasAttribute('data-adshredder-custom-hidden')) {
+              savedInlineStyles.set(el, {
+                display: el.style.getPropertyValue('display'),
+                priority: el.style.getPropertyPriority('display')
+              });
+              el.setAttribute('data-adshredder-custom-hidden', 'true');
+            }
+            el.style.setProperty('display', 'none', 'important');
+          }
+        });
+      } catch {}
+    }
+  }
+
+  function applyCustomRules() {
+    if (customSelectors.length === 0 || document.documentElement?.hasAttribute('data-adshredder-off')) {
+      if (styleTag) styleTag.textContent = '';
+      restoreCustomHiddenElements();
+      return;
+    }
+    const tag = ensureCustomStyleTag();
+    // Ultra-high specificity (3, 2, 0) ensures user-shredded selectors beat site ID/class !important rules
+    tag.textContent = `:root:not([data-adshredder-off]):not(#_as1#_as2#_as3) :is(\n${customSelectors.join(',\n')}\n) {\n  display: none !important;\n  visibility: hidden !important;\n  opacity: 0 !important;\n  pointer-events: none !important;\n  height: 0 !important;\n  min-height: 0 !important;\n  max-height: 0 !important;\n  width: 0 !important;\n  min-width: 0 !important;\n  margin: 0 !important;\n  padding: 0 !important;\n  border: 0 !important;\n  line-height: 0 !important;\n  overflow: hidden !important;\n}\n`;
+    ensureHeadObserver();
+
+    if (customEnforceTimer) clearTimeout(customEnforceTimer);
+    customEnforceTimer = setTimeout(enforceInlineOverrideForCustomRules, 50);
+  }
+
+  function restoreNeutralizedOverlays() {
+    document.querySelectorAll<HTMLElement>('[data-adshredder-neutralized]').forEach((el) => {
+      el.style.removeProperty('display');
+      el.style.removeProperty('pointer-events');
+      el.removeAttribute('data-adshredder-neutralized');
+    });
   }
 
   function updateActiveState(masterEnabled: boolean, isWhitelisted: boolean) {
+    const root = document.documentElement;
+    if (!root) return;
+
     if (masterEnabled === false || isWhitelisted === true) {
-      document.documentElement.setAttribute('data-adshredder-off', 'true');
+      root.setAttribute('data-adshredder-off', 'true');
       if (styleTag) styleTag.textContent = '';
+      restoreCustomHiddenElements();
+      restoreNeutralizedOverlays();
     } else {
-      document.documentElement.removeAttribute('data-adshredder-off');
-      applyCosmeticRules();
+      root.removeAttribute('data-adshredder-off');
+      if (customSelectors.length > 0) {
+        applyCustomRules();
+      }
     }
   }
 
-  // Load saved custom rules for this domain
-  const storageKey = `custom_rules_${hostname}`;
-  chrome.storage.local.get([storageKey, 'master_enabled', `whitelist_${hostname}`], (result) => {
-    const masterEnabled = result.master_enabled ?? true;
-    const isWhitelisted = result[`whitelist_${hostname}`] === true;
+  // Initial load from local storage
+  const initialKeys = [storageKey, 'master_enabled', whitelistKey];
+  if (parentWhitelistKey) initialKeys.push(parentWhitelistKey);
 
-    if (result[storageKey] && Array.isArray(result[storageKey])) {
-      customSelectors = result[storageKey];
+  chrome.storage.local.get(initialKeys, (result) => {
+    const masterEnabled = typeof result.master_enabled === 'boolean' ? result.master_enabled : true;
+    const isWhitelisted =
+      result[whitelistKey] === true ||
+      (parentWhitelistKey ? result[parentWhitelistKey] === true : false);
+
+    if (isTopFrame && Array.isArray(result[storageKey])) {
+      customSelectors = (result[storageKey] as unknown[]).filter((s): s is string => typeof s === 'string');
     }
     updateActiveState(masterEnabled, isWhitelisted);
   });
 
-  // Listen to live toggles from popup across all open tabs
-  chrome.storage.onChanged.addListener(() => {
-    chrome.storage.local.get(['master_enabled', `whitelist_${hostname}`], (res) => {
-      const master = res.master_enabled ?? true;
-      const whitelisted = res[`whitelist_${hostname}`] === true;
+  // React ONLY to state keys relevant to this tab
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local') return;
+
+    const relevantStateChanged =
+      'master_enabled' in changes ||
+      whitelistKey in changes ||
+      (parentWhitelistKey !== '' && parentWhitelistKey in changes);
+    const customRulesChanged = isTopFrame && storageKey in changes;
+
+    if (!relevantStateChanged && !customRulesChanged) return;
+
+    if (customRulesChanged) {
+      const next = changes[storageKey].newValue;
+      customSelectors = Array.isArray(next) ? next.filter((s): s is string => typeof s === 'string') : [];
+      restoreCustomHiddenElements();
+    }
+
+    const fetchKeys = ['master_enabled', whitelistKey];
+    if (parentWhitelistKey) fetchKeys.push(parentWhitelistKey);
+
+    chrome.storage.local.get(fetchKeys, (res) => {
+      const master = typeof res.master_enabled === 'boolean' ? res.master_enabled : true;
+      const whitelisted =
+        res[whitelistKey] === true ||
+        (parentWhitelistKey ? res[parentWhitelistKey] === true : false);
       updateActiveState(master, whitelisted);
     });
   });
 
-  // Re-apply styles on DOM ready
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', applyCosmeticRules);
-  } else {
-    applyCosmeticRules();
+  if (isTopFrame && document.readyState === 'loading') {
+    document.addEventListener(
+      'DOMContentLoaded',
+      () => {
+        if (customSelectors.length > 0) applyCustomRules();
+      },
+      { once: true }
+    );
   }
 
-  // Keep style tag attached if dynamic SPAs wipe head
-  const observer = new MutationObserver(() => {
-    if (!document.documentElement.hasAttribute('data-adshredder-off')) {
-      if (!document.getElementById('adshredder-cosmetic-styles')) {
-        applyCosmeticRules();
-      }
-    }
-  });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-
-  // Relay blocked popup event from main world
+  // Relay blocked popup telemetry from MAIN world
   window.addEventListener('__ADSHREDDER_POPUP_BLOCKED__', (e: Event) => {
     const customEvent = e as CustomEvent;
     const detail = customEvent.detail || {};
-    
     chrome.runtime.sendMessage({
       type: 'POPUP_BLOCKED_STAT',
-      hostname,
+      hostname: parentHostname || hostname,
       detail
     }).catch(() => {});
   });
 
-  // Handle element picker result
-  function handleRuleCreated(selector: string) {
-    if (!customSelectors.includes(selector)) {
-      customSelectors.push(selector);
-      applyCosmeticRules();
-
-      chrome.storage.local.set({ [storageKey]: customSelectors }, () => {
-        console.log(`[AdShredder] Saved custom rule for ${hostname}:`, selector);
-        
-        chrome.runtime.sendMessage({
-          type: 'ELEMENT_SHREDDED_STAT',
-          hostname,
-          selector
-        }).catch(() => {});
-      });
-    }
-  }
-
-  // Message listener from popup UI
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-    if (message.type === 'START_ELEMENT_PICKER') {
-      if (!pickerInstance) {
-        pickerInstance = new ElementPicker(handleRuleCreated);
-      }
-      pickerInstance.start();
-      sendResponse({ success: true });
-      return true;
-    }
-
-    if (message.type === 'STOP_ELEMENT_PICKER') {
-      pickerInstance?.stop();
-      sendResponse({ success: true });
-      return true;
-    }
-
-    if (message.type === 'GET_PAGE_STATS') {
-      let hiddenCount = 0;
-      if (customSelectors.length > 0) {
+  // Top-frame-only Element Picker, Context Menu Actions & Report Collector
+  if (isTopFrame) {
+    function resolveTargetForContextMenu(frameUrl?: string): HTMLElement | null {
+      // If user right-clicked inside an embedded iframe, locate that iframe element on the host page
+      if (frameUrl && frameUrl !== window.location.href) {
+        const iframes = Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe'));
+        const exact = iframes.find((f) => f.src === frameUrl);
+        if (exact) return exact;
         try {
-          hiddenCount = document.querySelectorAll(customSelectors.join(', ')).length;
-        } catch {
-          hiddenCount = customSelectors.length;
-        }
+          const frameHost = new URL(frameUrl).hostname;
+          const byHost = iframes.find((f) => f.src && f.src.includes(frameHost));
+          if (byHost) return byHost;
+        } catch {}
       }
-      sendResponse({
-        hostname,
-        customRuleCount: customSelectors.length,
-        hiddenElementCount: hiddenCount,
-        customSelectors
-      });
-      return true;
+
+      if (lastRightClickedElement && lastRightClickedElement.isConnected) {
+        return lastRightClickedElement;
+      }
+
+      if (lastRightClickPoint) {
+        const el = document.elementFromPoint(lastRightClickPoint.x, lastRightClickPoint.y) as HTMLElement | null;
+        if (el && el !== document.body && el !== document.documentElement) return el;
+      }
+
+      return null;
     }
 
-    if (message.type === 'CLEAR_DOMAIN_RULES') {
-      customSelectors = [];
-      applyCosmeticRules();
-      chrome.storage.local.remove(storageKey, () => {
-        sendResponse({ success: true });
-      });
-      return true;
+    function buildDiagnosticReportItem(el: HTMLElement, explicitSelector?: string, frameUrl?: string): CollectedReportItem {
+      const selector = explicitSelector || generateOptimalSelector(el);
+      const rect = el.getBoundingClientRect();
+      const style = window.getComputedStyle(el);
+
+      // Build clean ancestor chain (up to 4 parents) for wrapper-box diagnosis
+      const parentChain: string[] = [];
+      let curr: HTMLElement | null = el.parentElement;
+      let depth = 0;
+      while (curr && curr !== document.body && curr !== document.documentElement && depth < 4) {
+        const idPart = curr.id ? `#${curr.id.slice(0, 40)}` : '';
+        const clsList = Array.from(curr.classList).slice(0, 3).join('.');
+        const clsPart = clsList ? `.${clsList.slice(0, 60)}` : '';
+        parentChain.push(`${curr.tagName.toLowerCase()}${idPart}${clsPart}`);
+        curr = curr.parentElement;
+        depth++;
+      }
+
+      // Extract iframe host+path (never query params/tokens) if target is or contains an iframe
+      let iframeSrcHost = '';
+      const rawIframeSrc =
+        frameUrl ||
+        (el.tagName === 'IFRAME'
+          ? (el as HTMLIFrameElement).src
+          : (el.querySelector('iframe') as HTMLIFrameElement | null)?.src || '');
+      if (rawIframeSrc && /^https?:\/\//i.test(rawIframeSrc)) {
+        try {
+          const u = new URL(rawIframeSrc);
+          iframeSrcHost = `${u.hostname}${u.pathname.slice(0, 40)}`;
+        } catch {}
+      }
+
+      const zStr = style.zIndex && style.zIndex !== 'auto' ? `, z:${style.zIndex}` : '';
+      const size = `${Math.round(rect.width)}x${Math.round(rect.height)} (${style.position}${zStr})`;
+
+      return {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        domain: hostname,
+        // Strip query params and hash for zero-PII privacy
+        pagePath: window.location.pathname.slice(0, 120) || '/',
+        selector,
+        tag: el.tagName.toLowerCase(),
+        elementId: (el.id || '').slice(0, 60),
+        classes: Array.from(el.classList).slice(0, 5).join(' ').slice(0, 100),
+        parentChain,
+        iframeSrcHost,
+        size,
+        inShadowDom: lastRightClickInShadow || Boolean(el.shadowRoot),
+        collectedAt: new Date().toISOString()
+      };
     }
-  });
+
+    function collectElementToQueue(el: HTMLElement, explicitSelector?: string, frameUrl?: string) {
+      const item = buildDiagnosticReportItem(el, explicitSelector, frameUrl);
+      chrome.runtime
+        .sendMessage({ type: 'ADD_REPORT_ITEM', item })
+        .then((res) => {
+          const count = res?.count ?? 1;
+          const status = res?.duplicate ? 'Already in Report Queue' : 'Added to Report Queue';
+          showPageToast(`🚩 ${status} (${count} item${count === 1 ? '' : 's'})`);
+        })
+        .catch(() => {
+          showPageToast('🚩 Added to AdShredder Report Queue');
+        });
+    }
+
+    function ensurePicker(): ElementPicker {
+      if (!pickerInstance) {
+        pickerInstance = new ElementPicker(handleRuleCreated, (target, sel) => {
+          collectElementToQueue(target, sel);
+        });
+      }
+      return pickerInstance;
+    }
+
+    function handleRuleCreated(selector: string) {
+      if (!customSelectors.includes(selector)) {
+        customSelectors.push(selector);
+        applyCustomRules();
+
+        chrome.storage.local.set({ [storageKey]: customSelectors }, () => {
+          chrome.runtime.sendMessage({
+            type: 'ELEMENT_SHREDDED_STAT',
+            hostname,
+            selector
+          }).catch(() => {});
+        });
+      } else {
+        applyCustomRules();
+      }
+    }
+
+    chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message.type === 'START_ELEMENT_PICKER') {
+        ensurePicker().start();
+        sendResponse({ success: true });
+        return true;
+      }
+
+      if (message.type === 'SHRED_RIGHT_CLICKED_ELEMENT') {
+        const target = resolveTargetForContextMenu(message.frameUrl);
+        if (target) {
+          ensurePicker().startWithTarget(target);
+        } else {
+          ensurePicker().start();
+        }
+        sendResponse({ success: true });
+        return true;
+      }
+
+      if (message.type === 'COLLECT_RIGHT_CLICKED_ELEMENT') {
+        const target = resolveTargetForContextMenu(message.frameUrl);
+        if (target) {
+          collectElementToQueue(target, undefined, message.frameUrl);
+          sendResponse({ success: true });
+        } else {
+          showPageToast('⚠️ Right-click directly on an element to add it to the Queue.');
+          sendResponse({ success: false });
+        }
+        return true;
+      }
+
+      if (message.type === 'STOP_ELEMENT_PICKER') {
+        pickerInstance?.stop();
+        sendResponse({ success: true });
+        return true;
+      }
+
+      if (message.type === 'GET_PAGE_STATS') {
+        let hiddenCount = 0;
+        if (customSelectors.length > 0) {
+          try {
+            hiddenCount = document.querySelectorAll(customSelectors.join(', ')).length;
+          } catch {
+            hiddenCount = customSelectors.length;
+          }
+        }
+        sendResponse({
+          hostname,
+          customRuleCount: customSelectors.length,
+          hiddenElementCount: hiddenCount,
+          customSelectors
+        });
+        return true;
+      }
+
+      if (message.type === 'REMOVE_CUSTOM_RULE') {
+        const selToRemove = typeof message.selector === 'string' ? message.selector : '';
+        customSelectors = customSelectors.filter((s) => s !== selToRemove);
+        restoreCustomHiddenElements();
+        applyCustomRules();
+        if (customSelectors.length === 0) {
+          chrome.storage.local.remove(storageKey, () => {
+            sendResponse({ success: true, customSelectors });
+          });
+        } else {
+          chrome.storage.local.set({ [storageKey]: customSelectors }, () => {
+            sendResponse({ success: true, customSelectors });
+          });
+        }
+        return true;
+      }
+
+      if (message.type === 'CLEAR_DOMAIN_RULES') {
+        customSelectors = [];
+        restoreCustomHiddenElements();
+        applyCustomRules();
+        chrome.storage.local.remove(storageKey, () => {
+          sendResponse({ success: true });
+        });
+        return true;
+      }
+    });
+  }
 })();
